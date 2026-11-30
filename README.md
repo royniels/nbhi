@@ -19,7 +19,7 @@ No build step is needed. Map the package in an import map and import it in a mod
 
 ```html
 <script type="importmap">
-  { "imports": { "nbhi": "https://cdn.jsdelivr.net/npm/nbhi@1.0.2/javascript/index.js" } }
+  { "imports": { "nbhi": "https://cdn.jsdelivr.net/npm/nbhi@1/javascript/index.js" } }
 </script>
 
 <script type="module">
@@ -27,6 +27,8 @@ No build step is needed. Map the package in an import map and import it in a mod
   await initialize();
 </script>
 ```
+
+`nbhi@1` loads the latest 1.x release. To stay on one version, pin it, for example `nbhi@1.0.2`.
 
 Or install it with `npm install nbhi`.
 
@@ -89,7 +91,7 @@ The script's default export runs with the element. Its imports go through the pa
 <script type="importmap">
   {
     "imports": {
-      "nbhi": "https://cdn.jsdelivr.net/npm/nbhi@1.0.2/javascript/index.js",
+      "nbhi": "https://cdn.jsdelivr.net/npm/nbhi@1/javascript/index.js",
       "date-fns": "https://esm.sh/date-fns@4.1.0",
       "articles": "/javascript/articles.js"
     }
