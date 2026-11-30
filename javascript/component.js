@@ -79,18 +79,34 @@ function define({ name, template, script, styleSheets, observer }) {
     }
 
     attributeChangedCallback(attribute, oldValue, newValue) {
-      if (oldValue !== newValue) {
+      if (oldValue === newValue) {
+        return;
+      }
+      const state = states.get(this);
+      if (hasDefault(state, attribute)) {
+        // Like the attribute of a native field, it sets the default value: the
+        // field shows it until the value is changed, and resetting the form goes
+        // back to it. The browser doesn't validate a step or length on it either
+        if (attribute === 'value') {
+          state.field.defaultValue = newValue ?? '';
+        } else {
+          state.field.defaultChecked = newValue !== null;
+        }
+        sync(this);
+      } else {
         this[toProperty(attribute)] = newValue;
       }
     }
 
     formResetCallback() {
       const { field, initial } = states.get(this);
-      if (initial) {
+      if (field.localName === 'select' && initial) {
         field.value = initial.value;
-        field.checked = initial.checked;
-        sync(this);
+      } else if (field.localName !== 'select') {
+        field.value = field.defaultValue;
+        field.checked = field.defaultChecked;
       }
+      sync(this);
     }
 
     formDisabledCallback(disabled) {
@@ -157,10 +173,19 @@ function write(element, property, value) {
       select.value = previous;
     } else {
       state.bindings
-        .filter(other => other.element === select && other.kind === 'attribute')
+        .filter(other => other.element === select && other.kind === 'attribute' && state.values.has(other.name))
         .forEach(other => apply(other, state.values.get(other.name)));
     }
   }
+}
+
+// The value and checked attributes of a component set the default of its field
+// when no binding sends them to another element
+function hasDefault({ field, bindings }, attribute) {
+  return Boolean(field)
+    && field.localName !== 'select'
+    && fieldProperties.includes(attribute)
+    && bindings.every(binding => binding.name !== attribute || binding.element === field);
 }
 
 function sync(element) {
@@ -175,7 +200,9 @@ function sync(element) {
     internals.setFormValue(field.value);
   }
 
-  if (field.validity.valid) {
+  // A readonly or disabled field keeps its flags (a pattern the value breaks)
+  // but the browser doesn't validate it and gives no message
+  if (field.validity.valid || !field.willValidate) {
     internals.setValidity({});
   } else {
     const flags = Object.fromEntries(validityFlags.map(flag => [flag, field.validity[flag]]));

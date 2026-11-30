@@ -246,4 +246,14 @@ test.describe('lists inside a component', () => {
 
     await expect(page.locator('nb-select select')).toHaveValue('u-2');
   });
+
+  test('without a value the first option is selected, like in a native select', async ({ page }) => {
+    await open(page, { body: select });
+    await page.evaluate(async () => {
+      await nbhi.initialize();
+      document.querySelector('nb-select').options = [{ value: 'u-1', label: 'Ada' }, { value: 'u-2', label: 'Grace' }];
+    });
+
+    await expect(page.locator('nb-select select')).toHaveValue('u-1');
+  });
 });

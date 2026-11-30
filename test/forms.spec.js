@@ -74,6 +74,24 @@ test.describe('validation', () => {
     expect(await page.evaluate(() => document.querySelector('nb-input').validity.typeMismatch)).toBe(true);
   });
 
+  for (const state of ['readonly', 'disabled']) {
+    test(`a ${ state } field is not validated, like a native one`, async ({ page }) => {
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      const component = `<template id="nb-code">
+        <input pattern="[a-z]+" :value="value" :required="required" :readonly="readonly" :disabled="disabled">
+      </template>`;
+      await openForm(page, `<nb-code name="code" value="ABC" required ${ state }></nb-code>`, component);
+
+      expect(await page.evaluate(() => {
+        const element = document.querySelector('nb-code');
+        element.value = '123';
+        return element.matches(':invalid');
+      })).toBe(false);
+      expect(errors).toEqual([]);
+    });
+  }
+
   test('submitting an invalid form is stopped', async ({ page }) => {
     await openForm(page, '<nb-input name="title" required></nb-input>');
     await page.evaluate(() => document.querySelector('form').addEventListener('submit', event => {
@@ -114,6 +132,29 @@ test('resetting the form puts the field back to its starting value', async ({ pa
 
   await expect(page.locator('nb-input input')).toHaveValue('Start');
   expect(await formValue(page, 'title')).toBe('Start');
+});
+
+test('the value attribute is the default value of the field, the property its current value', async ({ page }) => {
+  const number = '<template id="nb-number"><input type="number"></template>';
+  await openForm(page, '<nb-number name="area" value="12.3"></nb-number>', number);
+
+  expect(await page.evaluate(() => {
+    const component = document.querySelector('nb-number');
+    const result = { fromAttribute: component.checkValidity() };
+    component.value = '24.6';
+    return { ...result, fromProperty: component.checkValidity() };
+  })).toEqual({ fromAttribute: true, fromProperty: false });
+});
+
+test('a value attribute changed later is the value the form resets to', async ({ page }) => {
+  await openForm(page, '<nb-input name="title" value="Start"></nb-input>');
+  await page.evaluate(() => document.querySelector('nb-input').setAttribute('value', 'Loaded'));
+  await expect(page.locator('nb-input input')).toHaveValue('Loaded');
+  await page.locator('nb-input input').fill('Changed');
+  await page.evaluate(() => document.querySelector('form').reset());
+
+  await expect(page.locator('nb-input input')).toHaveValue('Loaded');
+  expect(await formValue(page, 'title')).toBe('Loaded');
 });
 
 test('a disabled fieldset disables the field', async ({ page }) => {
